@@ -24,6 +24,7 @@ class StockCheckApp extends StatelessWidget {
   }
 }
 
+
 class _PhoneColumn extends StatelessWidget {
   const _PhoneColumn({required this.child});
 
