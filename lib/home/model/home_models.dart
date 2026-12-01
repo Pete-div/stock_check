@@ -1,8 +1,4 @@
-import 'package:flutter/cupertino.dart';
-
-import '../theme/app_theme.dart';
-import '../utils/dates.dart';
-
+import 'package:stock_check/_lib.dart';
 // SAMPLE DATA for the UI prototype only. In the live app every item comes
 // from editor-verified NGX filings and links to its source document.
 

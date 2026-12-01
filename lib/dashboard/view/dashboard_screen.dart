@@ -1,19 +1,14 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-
-import '../widgets/glass_tab_bar.dart';
-import 'home_screen.dart';
-import 'placeholder_tabs.dart';
+import 'package:stock_check/_lib.dart';
 
 /// Main app frame: four tabs plus search, under a floating glass tab bar.
-class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _DashboardScreenState extends State<DashboardScreen> {
   int _index = 0;
   bool _searching = false;
 
@@ -41,10 +36,10 @@ class _AppShellState extends State<AppShell> {
         index: _searching ? _tabs.length : _index,
         children: [
           HomeScreen(onOpenTab: _select),
-          const CompaniesTab(),
-          const CalendarTab(),
-          const LearnTab(),
-          const SearchTab(),
+          const CompaniesScreen(),
+          const CalendarScreen(),
+          const LearnScreen(),
+          const SearchScreen(),
         ],
       ),
       bottomNavigationBar: GlassTabBar(

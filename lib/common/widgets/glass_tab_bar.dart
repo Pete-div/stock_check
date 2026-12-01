@@ -1,8 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
-
-import '../theme/app_theme.dart';
-import 'glass.dart';
+import 'package:stock_check/_lib.dart';
 
 class TabItem {
   const TabItem(this.label, this.icon, this.activeIcon);

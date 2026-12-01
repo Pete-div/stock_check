@@ -1,8 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
-
-import '../theme/app_theme.dart';
+import 'package:stock_check/_lib.dart';
 
 /// Frosted "liquid glass" surface in the style of iOS 26: blurs what is
 /// behind it, with a soft top highlight and a hairline rim.

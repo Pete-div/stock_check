@@ -1,4 +1,4 @@
-import 'package:url_launcher/url_launcher.dart';
+import 'package:stock_check/_lib.dart';
 
 /// One template per destination, so a changed URL is fixed in one place
 /// (see PRD "How link-outs work"). Verify these before launch and add them to

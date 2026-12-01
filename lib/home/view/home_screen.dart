@@ -1,14 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-
-import '../config/external_links.dart';
-import '../data/dividends.dart';
-import '../data/sample_data.dart';
-import '../theme/app_theme.dart';
-import '../utils/dates.dart';
-import '../widgets/common.dart';
-import '../widgets/dividend_card.dart';
-import 'dividends_screen.dart';
+import 'package:stock_check/_lib.dart';
 
 /// Daily home screen (PRD feature 6): market link-out, today's filings,
 /// open dividends, followed companies, this week's dates and something to learn. No prices.
@@ -41,14 +31,11 @@ class HomeScreen extends StatelessWidget {
         SliverToBoxAdapter(
           child: SectionHeader(
             title: 'Dividends',
-            badge: 'Sample',
             action: 'View all',
-            onAction: () => Navigator.of(
-              context,
-            ).push(CupertinoPageRoute(builder: (_) => const DividendsScreen())),
+            onAction: () => Constant.sendToNext(context, Routes.dividends),
           ),
         ),
-        const SliverToBoxAdapter(child: _DividendsPreview()),
+        const SliverToBoxAdapter(child: DividendPreviewCard()),
         SliverToBoxAdapter(
           child: SectionHeader(
             title: 'Your companies',
@@ -315,38 +302,6 @@ class _FilingRow extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The three open dividends with the soonest last day to buy.
-class _DividendsPreview extends StatelessWidget {
-  const _DividendsPreview();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final today = DateTime.now();
-    final open = SampleDividends.open().take(3).toList();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SurfaceCard(
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            for (var i = 0; i < open.length; i++) ...[
-              DividendRow(dividend: open[i], today: today),
-              if (i < open.length - 1)
-                Divider(
-                  height: 1,
-                  thickness: 0.6,
-                  indent: 16,
-                  color: p.separator,
-                ),
-            ],
           ],
         ),
       ),

@@ -1,6 +1,4 @@
-import 'package:flutter/material.dart';
-
-import '../theme/app_theme.dart';
+import 'package:stock_check/_lib.dart';
 
 /// App mark: three rising bars (a company's results) inside a rounded tile.
 /// [progress] 0..1 grows the bars, used by the splash animation.

@@ -1,8 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-
-import '../theme/app_theme.dart';
-import 'logo_mark.dart';
+import 'package:stock_check/_lib.dart';
 
 /// iOS-style large-title navigation bar that collapses on scroll.
 class LargeTitleBar extends StatelessWidget {
@@ -25,19 +21,70 @@ class LargeTitleBar extends StatelessWidget {
   }
 }
 
-class ProfileButton extends StatelessWidget {
+/// Top-right avatar: opens sign-in when signed out, the account sheet when in.
+class ProfileButton extends ConsumerWidget {
   const ProfileButton({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authViewModelProvider);
+    final p = Palette.of(context);
+    final user = auth.user;
+    final initials = user == null
+        ? ''
+        : '${user.firstName.isEmpty ? '' : user.firstName[0]}'
+                  '${user.lastName.isEmpty ? '' : user.lastName[0]}'
+              .toUpperCase();
+
     return Semantics(
       button: true,
-      label: 'Profile and settings',
+      label: auth.isSignedIn ? 'Your account' : 'Sign in',
       child: GestureDetector(
-        onTap: () => showComingSoon(context, 'Profile and settings'),
-        child: const Padding(
-          padding: EdgeInsets.only(left: 8),
-          child: LogoMark(size: 34),
+        onTap: () => auth.isSignedIn
+            ? _showAccountSheet(context, ref)
+            : Constant.sendToNext(context, Routes.signIn),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: auth.isSignedIn && initials.isNotEmpty
+              ? CircleAvatar(
+                  radius: 17,
+                  backgroundColor: p.accent,
+                  child: Text(
+                    initials,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                )
+              : const LogoMark(size: 34),
+        ),
+      ),
+    );
+  }
+
+  void _showAccountSheet(BuildContext context, WidgetRef ref) {
+    final auth = ref.read(authViewModelProvider);
+    final user = auth.user!;
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text('${user.firstName} ${user.lastName}'.trim()),
+        message: Text(user.email),
+        actions: [
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              auth.logout();
+            },
+            child: const Text('Sign out'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('Cancel'),
         ),
       ),
     );
@@ -225,7 +272,7 @@ class TickerAvatar extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       child: Text(
-        ticker.substring(0, 2),
+        ticker.length >= 2 ? ticker.substring(0, 2) : ticker,
         style: TextStyle(
           color: color,
           fontWeight: FontWeight.w800,

@@ -1,23 +1,19 @@
-import 'package:flutter/cupertino.dart';
+import 'package:stock_check/_lib.dart';
 
-import '../data/dividends.dart';
-import '../theme/app_theme.dart';
-import '../utils/dates.dart';
-import 'common.dart';
-
-Color dividendStatusColor(Dividend d, DateTime today) {
-  switch (d.statusOn(today)) {
-    case DividendStatus.open:
+Color dividendStatusColor(DividendItem d, DateTime today) {
+  switch (d.window) {
+    case DividendWindow.open:
+      final left = d.daysLeftOn(today);
       // Amber when the last day to buy is today or tomorrow.
-      return daysBetween(today, d.lastDayToBuy) <= 1
-          ? AppColors.warn
-          : AppColors.good;
-    case DividendStatus.awaitingPayment:
+      return left != null && left <= 1 ? AppColors.warn : AppColors.good;
+    case DividendWindow.toBePaid:
       return AppColors.results;
-    case DividendStatus.paid:
+    case DividendWindow.paid:
       return AppColors.macro;
   }
 }
+
+String _date(DateTime? d) => d == null ? 'TBA' : shortDate(d);
 
 /// Company, amount and status pill. Shared by the home list and the full list.
 class DividendHeader extends StatelessWidget {
@@ -27,12 +23,18 @@ class DividendHeader extends StatelessWidget {
     required this.today,
   });
 
-  final Dividend dividend;
+  final DividendItem dividend;
   final DateTime today;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final subtitle = [
+      ' per share',
+      if (dividend.type != null) dividend.type!,
+      if (dividend.sector != null) dividend.sector!,
+    ].join(' · ');
+
     return Row(
       children: [
         TickerAvatar(ticker: dividend.ticker, size: 38),
@@ -42,7 +44,7 @@ class DividendHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                dividend.company,
+                dividend.companyName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -62,9 +64,11 @@ class DividendHeader extends StatelessWidget {
                         color: p.textPrimary,
                       ),
                     ),
-                    TextSpan(text: ' per share · ${dividend.kind.label}'),
+                    TextSpan(text: subtitle),
                   ],
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: p.textSecondary),
               ),
             ],
@@ -84,7 +88,7 @@ class DividendHeader extends StatelessWidget {
 class DividendRow extends StatelessWidget {
   const DividendRow({super.key, required this.dividend, required this.today});
 
-  final Dividend dividend;
+  final DividendItem dividend;
   final DateTime today;
 
   @override
@@ -107,7 +111,9 @@ class DividendRow extends StatelessWidget {
                 _DateCell(
                   label: 'Last day to buy',
                   date: dividend.lastDayToBuy,
-                  highlight: dividendStatusColor(dividend, today),
+                  highlight: dividend.window == DividendWindow.open
+                      ? dividendStatusColor(dividend, today)
+                      : null,
                 ),
                 _divider(p),
                 _DateCell(
@@ -115,7 +121,13 @@ class DividendRow extends StatelessWidget {
                   date: dividend.qualificationDate,
                 ),
                 _divider(p),
-                _DateCell(label: 'Payment', date: dividend.paymentDate),
+                _DateCell(
+                  label: 'Payment',
+                  date: dividend.paymentDate,
+                  highlight: dividend.window == DividendWindow.toBePaid
+                      ? dividendStatusColor(dividend, today)
+                      : null,
+                ),
               ],
             ),
           ),
@@ -132,7 +144,7 @@ class _DateCell extends StatelessWidget {
   const _DateCell({required this.label, required this.date, this.highlight});
 
   final String label;
-  final DateTime date;
+  final DateTime? date;
   final Color? highlight;
 
   @override
@@ -153,7 +165,7 @@ class _DateCell extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            shortDate(date),
+            _date(date),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -166,7 +178,7 @@ class _DateCell extends StatelessWidget {
   }
 }
 
-/// Full card for the "all dividends" page, with every date and the registrar.
+/// Full card for the "all dividends" page, with every date we have.
 class DividendDetailCard extends StatelessWidget {
   const DividendDetailCard({
     super.key,
@@ -174,50 +186,54 @@ class DividendDetailCard extends StatelessWidget {
     required this.today,
   });
 
-  final Dividend dividend;
+  final DividendItem dividend;
   final DateTime today;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final status = dividend.statusOn(today);
+    final d = dividend;
     final rows = <(IconData, String, String, bool)>[
       (
         CupertinoIcons.cart_fill,
         'Last day to buy',
-        shortDate(dividend.lastDayToBuy),
-        status == DividendStatus.open,
+        _date(d.lastDayToBuy),
+        d.window == DividendWindow.open,
       ),
       (
         CupertinoIcons.checkmark_seal_fill,
         'Qualification date',
-        shortDate(dividend.qualificationDate),
+        _date(d.qualificationDate),
         false,
       ),
-      (
-        CupertinoIcons.lock_fill,
-        'Closure of register',
-        shortDate(dividend.closureOfRegister),
-        false,
-      ),
+      if (d.closureDate != null)
+        (
+          CupertinoIcons.lock_fill,
+          'Closure of register',
+          _date(d.closureDate),
+          false,
+        ),
       (
         CupertinoIcons.money_dollar_circle_fill,
         'Payment date',
-        shortDate(dividend.paymentDate),
-        status == DividendStatus.awaitingPayment,
+        _date(d.paymentDate),
+        d.window == DividendWindow.toBePaid,
       ),
-      (
-        CupertinoIcons.person_crop_rectangle_fill,
-        'Registrar',
-        dividend.registrar ?? 'Named in the filing',
-        false,
-      ),
+      if (d.agmDate != null)
+        (CupertinoIcons.person_3_fill, 'AGM', _date(d.agmDate), false),
+      if (d.registrar != null)
+        (
+          CupertinoIcons.person_crop_rectangle_fill,
+          'Registrar',
+          d.registrar!,
+          false,
+        ),
     ];
 
     return SurfaceCard(
       child: Column(
         children: [
-          DividendHeader(dividend: dividend, today: today),
+          DividendHeader(dividend: d, today: today),
           const SizedBox(height: 10),
           for (final (icon, label, value, emphasise) in rows)
             Padding(
@@ -232,21 +248,222 @@ class DividendDetailCard extends StatelessWidget {
                       style: TextStyle(fontSize: 14, color: p.textSecondary),
                     ),
                   ),
-                  Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: emphasise
-                          ? dividendStatusColor(dividend, today)
-                          : p.textPrimary,
+                  Flexible(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: emphasise
+                            ? dividendStatusColor(d, today)
+                            : p.textPrimary,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
+          if (d.source != null) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, thickness: 0.6, color: p.separator),
+            const SizedBox(height: 10),
+            _SourceLink(source: d.source!, url: d.sourceUrl),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// PRD: every figure links to its source.
+class _SourceLink extends StatelessWidget {
+  const _SourceLink({required this.source, this.url});
+
+  final String source;
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final text = Row(
+      children: [
+        Icon(CupertinoIcons.doc_text, size: 14, color: p.textSecondary),
+        const SizedBox(width: 6),
+        Text(
+          'Source: ',
+          style: TextStyle(fontSize: 12.5, color: p.textSecondary),
+        ),
+        Flexible(
+          child: Text(
+            source,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: url == null ? p.textSecondary : p.accent,
+            ),
+          ),
+        ),
+        if (url != null) ...[
+          const SizedBox(width: 4),
+          Icon(CupertinoIcons.arrow_up_right, size: 12, color: p.accent),
+        ],
+      ],
+    );
+    if (url == null) return text;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => ExternalLinks.open(url!),
+      child: text,
+    );
+  }
+}
+
+/// Grey placeholder rows while the calendar loads.
+class DividendSkeleton extends StatelessWidget {
+  const DividendSkeleton({super.key, this.rows = 3});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    Widget bar(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: p.selection,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+    return Column(
+      children: [
+        for (var i = 0; i < rows; i++)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    bar(38, 38),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        bar(120, 14),
+                        const SizedBox(height: 6),
+                        bar(80, 11),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                bar(double.infinity, 48),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Error or empty message with an optional retry button.
+class DividendMessage extends StatelessWidget {
+  const DividendMessage({
+    super.key,
+    required this.icon,
+    required this.message,
+    this.onRetry,
+  });
+
+  final IconData icon;
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          Icon(icon, size: 28, color: p.textSecondary),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: p.textSecondary),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 10),
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              minimumSize: const Size(0, 34),
+              color: p.accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+              onPressed: onRetry,
+              child: Text(
+                'Try again',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: p.accent,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Home-screen card: the first few dividends, with loading / error / empty.
+class DividendPreviewCard extends ConsumerWidget {
+  const DividendPreviewCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vm = ref.watch(dividendViewModelProvider);
+    final p = Palette.of(context);
+    final items = vm.preview();
+
+    final Widget child;
+    if (vm.calendar == null && vm.isLoading) {
+      child = const DividendSkeleton();
+    } else if (vm.calendar == null && vm.error != null) {
+      child = DividendMessage(
+        icon: CupertinoIcons.wifi_exclamationmark,
+        message: vm.error!,
+        onRetry: vm.load,
+      );
+    } else if (items.isEmpty) {
+      child = const DividendMessage(
+        icon: CupertinoIcons.calendar,
+        message: 'No open dividends right now.',
+      );
+    } else {
+      child = Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            DividendRow(dividend: items[i], today: vm.today),
+            if (i < items.length - 1)
+              Divider(
+                height: 1,
+                thickness: 0.6,
+                indent: 16,
+                color: p.separator,
+              ),
+          ],
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SurfaceCard(padding: EdgeInsets.zero, child: child),
     );
   }
 }

@@ -1,70 +1,103 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:stock_check/data/dividends.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stock_check/_lib.dart';
 import 'package:stock_check/main.dart';
-import 'package:stock_check/theme/app_theme.dart';
-import 'package:stock_check/utils/dates.dart';
+
+import 'dividend_fixture.dart';
+
+class _FakeDividendService extends DividendService {
+  _FakeDividendService({this.fail = false});
+
+  final bool fail;
+
+  @override
+  Future<ServerResponse> getCalendar([
+    DividendCalendarRequest request = const DividendCalendarRequest(),
+  ]) async {
+    if (fail) throw ErrorResponse('Could not reach the server. Try again');
+    return ServerResponse(
+      data: dividendCalendarJson,
+      success: true,
+      msg: '',
+      code: 200,
+    );
+  }
+}
+
+Future<void> _openApp(WidgetTester tester, DividendService service) async {
+  // iPhone 16 / 17 logical size.
+  tester.view.physicalSize = const Size(390, 844) * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
+  SharedPreferences.setMockInitialValues({});
+  await locator.reset();
+  locator.registerSingleton<DividendService>(service);
+  setUpLocator();
+
+  await tester.pumpWidget(const ProviderScope(child: StockCheckApp()));
+  expect(find.text(AppInfo.name), findsOneWidget);
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pumpAndSettle();
+}
+
+Finder get _homeScroll => find
+    .descendant(
+      of: find.byType(CustomScrollView).first,
+      matching: find.byType(Scrollable),
+    )
+    .first;
 
 void main() {
-  testWidgets('splash leads to the Today home screen', (tester) async {
-    // iPhone 16 / 17 logical size.
-    tester.view.physicalSize = const Size(390, 844) * 3;
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(const StockCheckApp());
-    expect(find.text(AppInfo.name), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
+  testWidgets('home shows live dividends and View all filters them', (
+    tester,
+  ) async {
+    await _openApp(tester, _FakeDividendService());
 
     expect(find.text("See today's market"), findsOneWidget);
-    expect(find.text("Today's filings"), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('View all'),
       300,
-      scrollable: find
-          .descendant(
-            of: find.byType(CustomScrollView).first,
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      scrollable: _homeScroll,
     );
     expect(find.text('Dividends'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('CONOIL'),
+      200,
+      scrollable: _homeScroll,
+    );
+    expect(find.text('3 days left to buy'), findsOneWidget);
 
     await tester.tap(find.text('View all'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('To be paid'));
+    expect(find.text('Paid 118'), findsOneWidget);
+
+    await tester.tap(find.text('To be paid 4'));
     await tester.pumpAndSettle();
-    expect(find.text('Awaiting payment'), findsOneWidget);
-    expect(find.text('Okomu Oil Palm'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('Companies'), findsOneWidget);
+    expect(find.text('GTCO'), findsOneWidget);
+    expect(find.text('Pays in 2 days'), findsOneWidget);
   });
 
-  test('last day to buy is the business day before qualification', () {
-    // Monday 16 Nov 2026 -> Friday 13 Nov 2026.
-    expect(lastDayToBuy(DateTime(2026, 11, 16)), DateTime(2026, 11, 13));
-    // Thursday 19 Nov 2026 -> Wednesday 18 Nov 2026.
-    expect(lastDayToBuy(DateTime(2026, 11, 19)), DateTime(2026, 11, 18));
-  });
-
-  test('dividend status follows the T+1 dates', () {
-    final d = Dividend(
-      ticker: 'X',
-      company: 'X',
-      kind: DividendKind.interim,
-      amountPerShare: 1,
-      qualificationDate: DateTime(2026, 12, 7), // Monday
-      paymentDate: DateTime(2026, 12, 15),
+  testWidgets('dividend errors show a retry instead of crashing', (
+    tester,
+  ) async {
+    await _openApp(tester, _FakeDividendService(fail: true));
+    await tester.scrollUntilVisible(
+      find.text('Try again'),
+      300,
+      scrollable: _homeScroll,
     );
-    expect(d.lastDayToBuy, DateTime(2026, 12, 4)); // Friday
-    expect(d.closureOfRegister, DateTime(2026, 12, 8));
-    expect(d.statusOn(DateTime(2026, 12, 4)), DividendStatus.open);
-    expect(d.statusOn(DateTime(2026, 12, 7)), DividendStatus.awaitingPayment);
-    expect(d.statusOn(DateTime(2026, 12, 15)), DividendStatus.paid);
-    expect(d.countdownOn(DateTime(2026, 12, 2)), '2 days left to buy');
+    expect(find.text('Could not reach the server. Try again'), findsOneWidget);
+  });
+
+  testWidgets('profile button opens sign in', (tester) async {
+    await _openApp(tester, _FakeDividendService());
+    await tester.tap(find.bySemanticsLabel('Sign in').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+
+    await tester.tap(find.text('Sign in').last);
+    await tester.pump();
+    expect(find.text('Email address is required'), findsOneWidget);
   });
 }
