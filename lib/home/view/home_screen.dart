@@ -1,57 +1,137 @@
 import 'package:stock_check/_lib.dart';
 
-/// Daily home screen (PRD feature 6): market link-out, today's filings,
-/// open dividends, followed companies, this week's dates and something to learn. No prices.
-class HomeScreen extends StatelessWidget {
+/// Today (PRD feature 6), fed by `GET home`: market status and pulse,
+/// today's filings, dividends, top movers, followed companies, this week,
+/// news and something to learn.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key, required this.onOpenTab});
 
   final ValueChanged<int> onOpenTab;
 
   @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// Re-evaluates the market phase (pre-open 9:30, open 10:00, close 16:00)
+  /// without refetching.
+  Timer? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final vm = ref.watch(homeViewModelProvider);
+    final home = vm.home;
     final now = DateTime.now();
-    final session = ngxSessionStatus(now.toUtc());
+    final status =
+        home?.market.statusAt(now.toUtc()) ?? ngxSessionStatus(now.toUtc());
+    final today = home?.market.date ?? dateOnly(now);
+    final onOpenTab = widget.onOpenTab;
 
     return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       slivers: [
         const LargeTitleBar(title: 'Today'),
+        CupertinoSliverRefreshControl(onRefresh: vm.load),
         SliverToBoxAdapter(
-          child: _DateLine(date: now, session: session),
+          child: _DateLine(date: now, status: status),
         ),
-        const SliverToBoxAdapter(child: _MarketLinkCard()),
         SliverToBoxAdapter(
-          child: SectionHeader(
-            title: "Today's filings",
-            badge: 'Sample',
-            action: 'See all',
-            onAction: () => showComingSoon(context, 'The full filings feed'),
+          child: MarketPulseCard(
+            pulse: home?.marketPulse,
+            marketUrl: home?.ngxMarketUrl,
           ),
         ),
-        const SliverToBoxAdapter(child: _FilingsList()),
-        SliverToBoxAdapter(
-          child: SectionHeader(
-            title: 'Dividends',
-            action: 'View all',
-            onAction: () => Constant.sendToNext(context, Routes.dividends),
+        if (home == null && vm.error != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+              child: SurfaceCard(
+                padding: EdgeInsets.zero,
+                child: DividendMessage(
+                  icon: CupertinoIcons.wifi_exclamationmark,
+                  message: vm.error!,
+                  onRetry: vm.load,
+                ),
+              ),
+            ),
+          )
+        else if (home == null)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: CupertinoActivityIndicator(radius: 12),
+            ),
+          )
+        else ...[
+          const SliverToBoxAdapter(
+            child: SectionHeader(title: "Today's filings"),
           ),
-        ),
-        const SliverToBoxAdapter(child: DividendPreviewCard()),
-        SliverToBoxAdapter(
-          child: SectionHeader(
-            title: 'Your companies',
-            action: 'Edit',
-            onAction: () => onOpenTab(1),
+          SliverToBoxAdapter(child: _FilingsList(filings: home.todaysFilings)),
+          SliverToBoxAdapter(
+            child: SectionHeader(
+              title: 'Dividends',
+              action: 'View all',
+              onAction: () => Constant.sendToNext(context, Routes.dividends),
+            ),
           ),
-        ),
-        const SliverToBoxAdapter(child: _FollowedCarousel()),
-        SliverToBoxAdapter(
-          child: SectionHeader(
-            title: 'This week',
-            action: 'Calendar',
-            onAction: () => onOpenTab(2),
+          SliverToBoxAdapter(
+            child: DividendPreviewCard(
+              items: home.dividends.take(3).toList(),
+              today: today,
+            ),
           ),
-        ),
-        const SliverToBoxAdapter(child: _ThisWeek()),
+          if (home.topMovers != null &&
+              (home.topMovers!.gainers.isNotEmpty ||
+                  home.topMovers!.losers.isNotEmpty)) ...[
+            const SliverToBoxAdapter(child: SectionHeader(title: 'Top movers')),
+            SliverToBoxAdapter(
+              child: TopMoversCard(
+                movers: home.topMovers!,
+                delayNote: home.marketPulse?.delayNote,
+              ),
+            ),
+          ],
+          SliverToBoxAdapter(
+            child: SectionHeader(
+              title: 'Your companies',
+              action: home.yourCompanies == null ? null : 'Edit',
+              onAction: () => onOpenTab(1),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: _FollowedCarousel(companies: home.yourCompanies),
+          ),
+          if (home.thisWeek.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: SectionHeader(
+                title: 'This week',
+                action: 'Calendar',
+                onAction: () => onOpenTab(2),
+              ),
+            ),
+            SliverToBoxAdapter(child: _ThisWeek(events: home.thisWeek)),
+          ],
+          if (home.news.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: SectionHeader(title: 'News')),
+            SliverToBoxAdapter(child: NewsList(news: home.news)),
+          ],
+        ],
         const SliverToBoxAdapter(
           child: SectionHeader(title: 'Learn something'),
         ),
@@ -64,17 +144,25 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _DateLine extends StatelessWidget {
-  const _DateLine({required this.date, required this.session});
+  const _DateLine({required this.date, required this.status});
 
   final DateTime date;
-  final ({bool open, String label}) session;
+  final ({MarketPhase phase, String label}) status;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final color = switch (status.phase) {
+      MarketPhase.open => AppColors.good,
+      MarketPhase.preOpen => AppColors.warn,
+      MarketPhase.closed => p.textSecondary,
+    };
+    // Date and market status on separate lines: the API's closed label
+    // ("NGX closed · opens Wed 2 Dec, 10:00 am WAT") is too long to share one.
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             longDate(date),
@@ -84,26 +172,26 @@ class _DateLine extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(width: 10),
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: session.open ? AppColors.good : p.textSecondary,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              session.label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: session.open ? AppColors.good : p.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
               ),
-            ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  status.label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -111,109 +199,27 @@ class _DateLine extends StatelessWidget {
   }
 }
 
-/// "See today's market" link-out. The app never shows prices itself.
-class _MarketLinkCard extends StatelessWidget {
-  const _MarketLinkCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Pressable(
-        onTap: () => ExternalLinks.open(ExternalLinks.marketSummary),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF0E8F5B), AppColors.brandDeep],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.brand.withValues(alpha: 0.3),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  CupertinoIcons.chart_bar_alt_fill,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "See today's market",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Index levels, gainers and losers on the NGX website',
-                      style: TextStyle(
-                        color: Color(0xD9FFFFFF),
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Opens external site',
-                      style: TextStyle(
-                        color: Color(0x99FFFFFF),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  CupertinoIcons.arrow_up_right,
-                  color: AppColors.brand,
-                  size: 16,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _FilingsList extends StatelessWidget {
-  const _FilingsList();
+  const _FilingsList({required this.filings});
+
+  final List<TodaysFiling> filings;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    const filings = SampleData.filings;
+    if (filings.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16),
+        child: SurfaceCard(
+          padding: EdgeInsets.zero,
+          child: DividendMessage(
+            icon: CupertinoIcons.doc_text,
+            message:
+                'No filings yet today. Results, dividends and AGM notices appear here as companies file them.',
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SurfaceCard(
@@ -240,14 +246,14 @@ class _FilingsList extends StatelessWidget {
 class _FilingRow extends StatelessWidget {
   const _FilingRow({required this.filing});
 
-  final Filing filing;
+  final TodaysFiling filing;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => showComingSoon(context, 'The ${filing.company} filing page'),
+      onTap: filing.url == null ? null : () => ExternalLinks.open(filing.url!),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
@@ -266,7 +272,7 @@ class _FilingRow extends StatelessWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                filing.company,
+                                filing.companyName,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 15.5,
@@ -277,28 +283,46 @@ class _FilingRow extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Pill(
-                              text: filing.type.label,
+                              text: filing.typeLabel,
                               color: filing.type.color,
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        filing.time,
-                        style: TextStyle(fontSize: 13, color: p.textSecondary),
-                      ),
+                      if (filing.filedAt != null)
+                        Text(
+                          timeAgo(filing.filedAt!),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: p.textSecondary,
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    filing.headline,
+                    filing.title,
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.35,
-                      color: p.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      color: p.textPrimary,
                     ),
                   ),
+                  if (filing.summary != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      filing.summary!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.35,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -310,11 +334,15 @@ class _FilingRow extends StatelessWidget {
 }
 
 class _FollowedCarousel extends StatelessWidget {
-  const _FollowedCarousel();
+  const _FollowedCarousel({required this.companies});
+
+  /// Null when signed out.
+  final List<FollowedCompanyItem>? companies;
 
   @override
   Widget build(BuildContext context) {
-    final companies = SampleData.followed;
+    final companies = this.companies;
+    if (companies == null) return const _SignInToFollowCard();
     return SizedBox(
       height: 176,
       child: ListView.separated(
@@ -333,21 +361,24 @@ class _FollowedCarousel extends StatelessWidget {
 class _CompanyCard extends StatelessWidget {
   const _CompanyCard({required this.company});
 
-  final FollowedCompany company;
+  final FollowedCompanyItem company;
 
   static const _tests = ['Momentum', 'Quality', 'Dividends', 'Red flags'];
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final days = dateOnly(
-      company.nextDate,
-    ).difference(dateOnly(DateTime.now())).inDays;
-    final when = days == 0
-        ? 'Today'
-        : days == 1
-        ? 'Tomorrow'
-        : shortDate(company.nextDate);
+    final event = company.nextEvent;
+    String? when;
+    if (event?.date != null) {
+      final days = daysBetween(DateTime.now(), event!.date!);
+      when = days == 0
+          ? 'Today'
+          : days == 1
+          ? 'Tomorrow'
+          : shortDate(event.date!);
+    }
+    final change = company.changePercent;
 
     return SizedBox(
       width: 232,
@@ -374,7 +405,10 @@ class _CompanyCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${company.ticker} · ${company.sector}',
+                        [
+                          company.ticker,
+                          if (company.sector != null) company.sector!,
+                        ].join(' · '),
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: p.textSecondary),
                       ),
@@ -383,53 +417,153 @@ class _CompanyCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (company.hasNewsToday) ...[
+              const SizedBox(height: 6),
+              const Pill(text: 'News today', color: AppColors.results),
+            ],
             const Spacer(),
-            Text(
-              'REPORT CARD',
-              style: TextStyle(
-                fontSize: 10.5,
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w700,
-                color: p.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                for (var i = 0; i < 4; i++) ...[
-                  Expanded(
-                    child: Tooltip(
-                      message: _tests[i],
-                      child: Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: company.grades[i].color,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (i < 3) const SizedBox(width: 4),
-                ],
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(CupertinoIcons.calendar, size: 15, color: p.accent),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '${company.nextEvent} · $when',
-                    overflow: TextOverflow.ellipsis,
+            if (company.price != null)
+              Row(
+                children: [
+                  Text(
+                    formatPrice(company.price!),
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
                       color: p.textPrimary,
                     ),
                   ),
+                  if (change != null) ...[
+                    const SizedBox(width: 8),
+                    Pill(
+                      text: formatChange(change),
+                      color: change >= 0 ? AppColors.good : AppColors.bad,
+                    ),
+                  ],
+                ],
+              ),
+            if (company.buyPriceLabel != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  company.buyPriceLabel!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: p.textSecondary),
                 ),
-              ],
+              ),
+            if (company.reportCard != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                'REPORT CARD',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                  color: p.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (var i = 0; i < 4; i++) ...[
+                    Expanded(
+                      child: Tooltip(
+                        message: _tests[i],
+                        child: Container(
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color:
+                                company.reportCard!.grades[i]?.color ??
+                                p.selection,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (i < 3) const SizedBox(width: 4),
+                  ],
+                ],
+              ),
+            ],
+            if (event != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(CupertinoIcons.calendar, size: 15, color: p.accent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      when == null ? event.title : '${event.title} · $when',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown on Today when signed out.
+class _SignInToFollowCard extends StatelessWidget {
+  const _SignInToFollowCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SurfaceCard(
+        onTap: () => Constant.sendToNext(context, Routes.signIn),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: p.accent.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(CupertinoIcons.star_fill, color: p.accent, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Follow up to 10 companies',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Sign in to see their report cards, next dates and your plan here.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Sign in',
+              style: TextStyle(fontWeight: FontWeight.w700, color: p.accent),
             ),
           ],
         ),
@@ -485,12 +619,13 @@ class _FollowMoreCard extends StatelessWidget {
 }
 
 class _ThisWeek extends StatelessWidget {
-  const _ThisWeek();
+  const _ThisWeek({required this.events});
+
+  final List<WeekEvent> events;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final events = SampleData.thisWeek;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SurfaceCard(
@@ -569,11 +704,13 @@ class _EventRow extends StatelessWidget {
                     color: p.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  event.detail,
-                  style: TextStyle(fontSize: 13, color: p.textSecondary),
-                ),
+                if (event.detail != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    event.detail!,
+                    style: TextStyle(fontSize: 13, color: p.textSecondary),
+                  ),
+                ],
               ],
             ),
           ),
@@ -592,8 +729,8 @@ class _LearnCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    const term = SampleData.termOfTheDay;
-    const lesson = SampleData.nextLesson;
+    const term = LearnContent.termOfTheDay;
+    const lesson = LearnContent.nextLesson;
     final progress = (lesson.number - 1) / lesson.total;
 
     return Padding(

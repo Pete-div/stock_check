@@ -8,6 +8,9 @@ final String appBaseUrl = isStagging
 
 /// Endpoint paths, relative to [appBaseUrl].
 class ApiPaths {
+  /// GET – everything the Today screen needs (bearer token adds "Your companies").
+  static const home = 'home';
+
   /// GET – dividend calendar: open, to-be-paid and paid dividends with counts.
   static const dividends = 'dividends';
 

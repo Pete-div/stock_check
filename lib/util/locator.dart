@@ -11,4 +11,5 @@ void setUpLocator() {
   register<AuthService>(AuthService.new);
   register<AppService>(AppService.new);
   register<DividendService>(DividendService.new);
+  register<HomeService>(HomeService.new);
 }

@@ -421,23 +421,34 @@ class DividendMessage extends StatelessWidget {
 }
 
 /// Home-screen card: the first few dividends, with loading / error / empty.
-class DividendPreviewCard extends ConsumerWidget {
-  const DividendPreviewCard({super.key});
+class DividendPreviewCard extends StatelessWidget {
+  const DividendPreviewCard({
+    super.key,
+    required this.items,
+    required this.today,
+    this.isLoading = false,
+    this.error,
+    this.onRetry,
+  });
+
+  final List<DividendItem> items;
+  final DateTime today;
+  final bool isLoading;
+  final String? error;
+  final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final vm = ref.watch(dividendViewModelProvider);
+  Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final items = vm.preview();
 
     final Widget child;
-    if (vm.calendar == null && vm.isLoading) {
+    if (items.isEmpty && isLoading) {
       child = const DividendSkeleton();
-    } else if (vm.calendar == null && vm.error != null) {
+    } else if (items.isEmpty && error != null) {
       child = DividendMessage(
         icon: CupertinoIcons.wifi_exclamationmark,
-        message: vm.error!,
-        onRetry: vm.load,
+        message: error!,
+        onRetry: onRetry,
       );
     } else if (items.isEmpty) {
       child = const DividendMessage(
@@ -448,7 +459,7 @@ class DividendPreviewCard extends ConsumerWidget {
       child = Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            DividendRow(dividend: items[i], today: vm.today),
+            DividendRow(dividend: items[i], today: today),
             if (i < items.length - 1)
               Divider(
                 height: 1,

@@ -1,0 +1,137 @@
+/// Shape of `GET home`, based on the real API response.
+const homeJson = <String, dynamic>{
+  'market': {
+    'phase': 'Closed',
+    'isOpen': false,
+    'label': 'NGX closed · opens Wed 2 Dec, 10:00 am WAT',
+    'date': '2026-12-01',
+    'nowLagos': '2026-12-01T17:32:32.39789+01:00',
+    'nextOpen': '2026-12-02T10:00:00+01:00',
+    'closesAt': null,
+    'preOpen': '09:30',
+    'open': '10:00',
+    'close': '16:00',
+  },
+  'marketPulse': {
+    'tradeDate': '2026-12-01',
+    'asi': 244945.54,
+    'asiChangePercent': -0.22,
+    'marketCap': 159040837611717.25,
+    'value': 36700997896.32,
+    'volume': 435961958,
+    'deals': 40859,
+    'advancers': 26,
+    'decliners': 28,
+    'unchanged': 5,
+    'asOf': '2026-12-01T15:51:02.574Z',
+    'delayNote': 'Prices delayed 30 min. Source: Kobo Terminal / NGX.',
+  },
+  'ngxMarketUrl': 'https://ngxgroup.com/exchange/data/equities-price-list/',
+  'todaysFilings': [
+    {
+      'id': 1,
+      'ticker': 'WEMABANK',
+      'companyName': 'Wema Bank Plc',
+      'type': 'Results',
+      'filedAt': '2026-12-01T09:00:00Z',
+      'title': 'Q3 results',
+      'summary': 'Profit after tax up 72.6%.',
+      'url': 'https://ngxgroup.com/filing/1',
+    },
+  ],
+  'dividends': [
+    {
+      'id': 9,
+      'ticker': 'CONOIL',
+      'companyName': 'Conoil Plc',
+      'sector': 'Oil And Gas',
+      'type': 'Unknown',
+      'status': 'Approved',
+      'amountPerShare': 2.0,
+      'currency': 'NGN',
+      'lastDayToBuy': '2026-12-04',
+      'qualificationDate': '2026-12-07',
+      'paymentDate': '2026-12-29',
+      'window': 'Open',
+      'daysLeftToBuy': 3,
+      'daysLeftLabel': '3 days left to buy',
+      'source': 'KoboTerminal',
+    },
+  ],
+  'yourCompanies': null,
+  'topMovers': {
+    'tradeDate': '2026-12-01',
+    'gainers': [
+      {
+        'ticker': 'DANGREF',
+        'name': 'Dangote Petroleum Refinery & Petrochemicals',
+        'price': 632.72,
+        'changePercent': 20.52,
+        'value': 17830598209.8,
+        'why': null,
+      },
+    ],
+    'losers': [
+      {
+        'ticker': 'OMATEK',
+        'name': 'Omatek Ventures Plc',
+        'price': 1.35,
+        'changePercent': -6.9,
+        'value': 3408246.31,
+        'why': null,
+      },
+    ],
+  },
+  'news': [
+    {
+      'id': 26,
+      'headline': 'Dangote Refinery shares surge 19.8% on first trading day',
+      'source': 'Nairametrics',
+      'url': 'https://nairametrics.com/2026/12/01/example/',
+      'publishedAt': '2026-12-01T16:16:02Z',
+      'tickers': [],
+    },
+  ],
+  'thisWeek': [
+    {
+      'date': '2026-12-04',
+      'kind': 'Payment',
+      'title': 'Ikeja Hotel Plc dividend payment',
+      'subtitle': 'NGN 0.03 per share',
+      'ticker': 'IKEJAHOTEL',
+    },
+    {
+      'date': '2026-12-07',
+      'kind': 'Qualification',
+      'title': 'Conoil Plc qualification date',
+      'subtitle': 'Last day to buy: Fri 4 Dec',
+      'ticker': 'CONOIL',
+    },
+  ],
+};
+
+/// Signed-in variant: one followed company with a plan and report card.
+final homeSignedInJson = <String, dynamic>{
+  ...homeJson,
+  'yourCompanies': [
+    {
+      'id': 3,
+      'ticker': 'MTNN',
+      'name': 'MTN Nigeria',
+      'sector': 'Telecoms',
+      'price': 245.5,
+      'changePercent': 1.2,
+      'buyPriceDistancePercent': 8.4,
+      'buyPriceLabel': '8.4% above your buy price',
+      'hasNewsToday': true,
+      'reportCard': {
+        'momentum': 'Green',
+        'quality': 'Amber',
+        'dividends': 'Red',
+        'redFlags': 'Amber',
+      },
+      'nextEvent': {'date': '2026-12-07', 'title': 'Results expected'},
+      'plan': {'fairValue': 280, 'buyPrice': 225, 'catalyst': 'Tariff review'},
+    },
+  ],
+};

@@ -1,6 +1,5 @@
 import 'package:stock_check/_lib.dart';
 
-
 class AuthService extends BaseService {
   static const _demoDelay = Duration(milliseconds: 900);
 
