@@ -125,14 +125,44 @@ class DividendsScreen extends ConsumerWidget {
       else
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverList.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, i) =>
+          sliver: _withAds(
+            count: items.length,
+            itemBuilder: (i) =>
                 DividendDetailCard(dividend: items[i], today: vm.today),
           ),
         ),
     ];
+  }
+
+  /// Dividends shown between banner ads.
+  static const _adEvery = 4;
+
+  /// A list with a banner ad first and another after every [_adEvery] items:
+  /// ad, 4 cards, ad, 4 cards, ... Where ads aren't supported (web) it is
+  /// just the cards.
+  Widget _withAds({
+    required int count,
+    required Widget Function(int index) itemBuilder,
+  }) {
+    const gap = EdgeInsets.only(bottom: 12);
+    if (!AdHelper.isSupported) {
+      return SliverList.builder(
+        itemCount: count,
+        itemBuilder: (_, i) => Padding(padding: gap, child: itemBuilder(i)),
+      );
+    }
+
+    const block = _adEvery + 1; // one ad + its cards
+    final adCount = (count + _adEvery - 1) ~/ _adEvery;
+    return SliverList.builder(
+      itemCount: count + adCount,
+      itemBuilder: (_, row) {
+        final pos = row % block;
+        if (pos == 0) return const BannerAdWidget(padding: gap);
+        final index = (row ~/ block) * _adEvery + pos - 1;
+        return Padding(padding: gap, child: itemBuilder(index));
+      },
+    );
   }
 }
 

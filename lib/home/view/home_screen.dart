@@ -80,6 +80,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           )
         else ...[
           const SliverToBoxAdapter(
+            child: BannerAdWidget(padding: EdgeInsets.only(top: 20)),
+          ),
+          const SliverToBoxAdapter(
             child: SectionHeader(title: "Today's filings"),
           ),
           SliverToBoxAdapter(child: _FilingsList(filings: home.todaysFilings)),

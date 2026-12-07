@@ -1,13 +1,69 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:stock_check/_lib.dart';
+import 'package:stock_check/common/firebase/firebase-api.dart';
+import 'package:stock_check/firebase_options.dart';
 
-void main() {
+/// Lets code outside the widget tree (e.g. a notification tap) navigate.
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+/// Push messaging and AdMob only have Android/iOS implementations here.
+bool get _isMobile =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setUpLocator();
-  runApp(const ProviderScope(child: StockCheckApp()));
+
+  var firebaseReady = false;
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+    firebaseReady = true;
+  } catch (e) {
+    debugPrint('Firebase initialization error: $e');
+  }
+
+  if (_isMobile) {
+    // Must be registered before runApp so messages arriving while the app is
+    // terminated are handled.
+    if (firebaseReady) {
+      FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+    }
+    unawaited(MobileAds.instance.initialize());
+  }
+
+  runApp(ProviderScope(child: StockCheckApp(firebaseReady: firebaseReady)));
 }
 
-class StockCheckApp extends StatelessWidget {
-  const StockCheckApp({super.key});
+class StockCheckApp extends StatefulWidget {
+  const StockCheckApp({super.key, this.firebaseReady = false});
+
+  final bool firebaseReady;
+
+  @override
+  State<StockCheckApp> createState() => _StockCheckAppState();
+}
+
+class _StockCheckAppState extends State<StockCheckApp> {
+  @override
+  void initState() {
+    super.initState();
+    if (_isMobile && widget.firebaseReady) {
+      // After the first frame so the permission prompt has a screen behind it.
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final token = await FirebaseApi().initNotifications();
+        debugPrint('FCM token: $token');
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,6 +71,7 @@ class StockCheckApp extends StatelessWidget {
     return OverlaySupport.global(
       child: MaterialApp(
         title: AppInfo.name,
+        navigatorKey: navigatorKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
