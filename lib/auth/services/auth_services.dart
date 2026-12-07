@@ -32,7 +32,6 @@ class AuthService extends BaseService {
     'user': _demoUser(request.email),
   }, msg: 'Welcome back');
 
-  // return postRequest(ApiPaths.register, body: request.toJson(), label: 'Register');
   Future<ServerResponse> register(RegisterRequest request) => _demo({
     'token': 'demo-token-${DateTime.now().millisecondsSinceEpoch}',
     'user': _demoUser(
@@ -43,18 +42,14 @@ class AuthService extends BaseService {
     ),
   }, msg: 'Account created');
 
-  // return postRequest(ApiPaths.forgotPassword, body: request.toJson(), label: 'Forgot Password');
   Future<ServerResponse> forgotPassword(ForgotPasswordRequest request) =>
       _demo({}, msg: 'We sent a 6-digit code to ${request.email}');
 
-  // return postRequest(ApiPaths.verifyResetCode, body: request.toJson(), label: 'Verify Reset Code');
   Future<ServerResponse> verifyResetCode(VerifyResetCodeRequest request) =>
       _demo({'resetToken': 'demo-reset-token'}, msg: 'Code verified');
 
-  // return postRequest(ApiPaths.resetPassword, body: request.toJson(), label: 'Reset Password');
   Future<ServerResponse> resetPassword(ResetPasswordRequest request) =>
       _demo({}, msg: 'Password updated');
 
-  // return postRequest(ApiPaths.logout, token: token, label: 'Logout');
   Future<ServerResponse> logout(String token) => _demo({}, msg: 'Signed out');
 }

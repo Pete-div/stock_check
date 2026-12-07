@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "817214631926",
+    "project_id": "stock-check-8c769",
+    "storage_bucket": "stock-check-8c769.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:817214631926:android:a0424347664e0f3e9a61d7",
+        "android_client_info": {
+          "package_name": "com.example.stock_check"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBul8lyvyradwg7uOGvSLeCYrAVVNASraM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
