@@ -3,7 +3,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:stock_check/_lib.dart';
-import 'package:stock_check/common/firebase/firebase-api.dart';
 import 'package:stock_check/firebase_options.dart';
 
 /// Lets code outside the widget tree (e.g. a notification tap) navigate.
@@ -56,13 +55,9 @@ class _StockCheckAppState extends State<StockCheckApp> {
   @override
   void initState() {
     super.initState();
-    if (_isMobile && widget.firebaseReady) {
-      // After the first frame so the permission prompt has a screen behind it.
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        final token = await FirebaseApi().initNotifications();
-        debugPrint('FCM token: $token');
-      });
-    }
+    // Only re-registers if the user already enabled push; the snackbar on
+    // Today / Dividends asks the first time.
+    if (widget.firebaseReady) unawaited(FirebaseApi.instance.start());
   }
 
   @override

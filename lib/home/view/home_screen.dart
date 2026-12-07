@@ -23,6 +23,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FirebaseApi.instance.promptIfNeeded(context);
+    });
   }
 
   @override

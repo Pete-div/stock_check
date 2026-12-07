@@ -1,8 +1,29 @@
 import 'package:stock_check/_lib.dart';
 
 /// Every declared dividend from the API, filterable by window.
-class DividendsScreen extends ConsumerWidget {
+class DividendsScreen extends StatefulWidget {
   const DividendsScreen({super.key});
+
+  @override
+  State<DividendsScreen> createState() => _DividendsScreenState();
+}
+
+class _DividendsScreenState extends State<DividendsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Asks to turn on push on every visit until the user enables it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FirebaseApi.instance.promptIfNeeded(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const _DividendsView();
+}
+
+class _DividendsView extends ConsumerWidget {
+  const _DividendsView();
 
   static const _order = [
     DividendWindow.open,

@@ -7,3 +7,5 @@ export 'data-models/file_upload_models.dart';
 export 'data-models/json_helpers.dart';
 export 'external_links.dart';
 export 'widgets/_widgets.dart';
+export 'firebase/firebase-api.dart';
+export 'firebase/device_service.dart';

@@ -35,6 +35,8 @@ class AuthViewModel extends BaseViewModel {
     await UserSharedPreference.saveUser(auth.user.toJson());
     setUser(auth.user);
     setUserToken(auth.token);
+    // Link this device to the user for personal alerts.
+    unawaited(FirebaseApi.instance.register());
     return true;
   }
 
@@ -92,6 +94,8 @@ class AuthViewModel extends BaseViewModel {
 
   Future<void> logout() async {
     final token = userToken;
+    // Keep broadcasts, stop this user's personal alerts on this device.
+    await FirebaseApi.instance.unlink(authToken: token.isEmpty ? null : token);
     await UserSharedPreference.clearUser();
     setUserToken('');
     clearUser();

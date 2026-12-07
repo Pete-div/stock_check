@@ -16,4 +16,10 @@ class ApiPaths {
   static const verifyResetCode = 'auth/password/verify';
   static const resetPassword = 'auth/password/reset';
   static const logout = 'auth/logout';
+  static const webVapidKey =
+      'BJxh2pkPZIegwEn1rjVWKeRsPz2tRGs04QFUTvPiS4pHjo9vkV2bFs9d38TBA-wf0AtuqYbVYIdwqtRkPhq10b0';
+  // Push notifications
+  static const devices = 'devices';
+  static const devicesUnregister = 'devices/unregister';
+  static const devicesUnlink = 'devices/unlink';
 }
