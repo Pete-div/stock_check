@@ -3,9 +3,9 @@ import 'package:flutter/foundation.dart';
 final bool isStagging = kDebugMode;
 
 final String appBaseUrl = isStagging
-    ? 'http://localhost:5162/api/'
-    : 'http://localhost:5162/api/';
-
+    ? 'https://stock-check-backend.onrender.com/api/'
+    : 'https://stock-check-backend.onrender.com/api/';
+// http://localhost:5162/api/
 class ApiPaths {
   static const home = 'home';
 
