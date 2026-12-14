@@ -24,7 +24,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final ok = await ref
         .read(authViewModelProvider)
         .login(LoginRequest(email: _email.text, password: _password.text));
-    if (ok && mounted) Navigator.of(context).pop();
+    if (ok && mounted) Constant.backToPrev(context);
   }
 
   @override

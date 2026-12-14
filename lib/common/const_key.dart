@@ -5,7 +5,7 @@ final bool isStagging = kDebugMode;
 final String appBaseUrl = isStagging
     ? 'https://stock-check-backend.onrender.com/api/'
     : 'https://stock-check-backend.onrender.com/api/';
-// http://localhost:5162/api/
+
 class ApiPaths {
   static const home = 'home';
 

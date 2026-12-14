@@ -44,7 +44,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             password: _password.text,
           ),
         );
-    if (ok && mounted) Navigator.of(context).pop();
+    if (ok && mounted) Constant.backToPrev(context);
   }
 
   @override

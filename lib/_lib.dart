@@ -4,6 +4,7 @@ export 'package:flutter/material.dart';
 export 'package:flutter/cupertino.dart' hide RefreshCallback;
 export 'package:flutter_riverpod/flutter_riverpod.dart';
 export 'package:flutter_riverpod/legacy.dart';
+export 'package:go_router/go_router.dart';
 export 'package:flutter_svg/svg.dart';
 export 'package:url_launcher/url_launcher.dart';
 export 'package:device_info_plus/device_info_plus.dart';

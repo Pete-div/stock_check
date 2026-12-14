@@ -1,12 +1,10 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:stock_check/_lib.dart';
 import 'package:stock_check/firebase_options.dart';
-
-/// Lets code outside the widget tree (e.g. a notification tap) navigate.
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 /// Push messaging and AdMob only have Android/iOS implementations here.
 bool get _isMobile =>
@@ -15,6 +13,9 @@ bool get _isMobile =>
         defaultTargetPlatform == TargetPlatform.iOS);
 
 void main() async {
+  // Clean web URLs (/dividends, not /#/dividends). Needs the hosting rewrite
+  // of every path to index.html, which firebase.json has.
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   setUpLocator();
 
@@ -64,17 +65,16 @@ class _StockCheckAppState extends State<StockCheckApp> {
   Widget build(BuildContext context) {
     final easyLoading = EasyLoading.init();
     return OverlaySupport.global(
-      child: MaterialApp(
+      child: MaterialApp.router(
         title: AppInfo.name,
-        navigatorKey: navigatorKey,
+        routerConfig: Routes.router,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: ThemeMode.system,
-        builder: (context, child) =>
-            _PhoneColumn(child: easyLoading(context, child)),
-        onGenerateRoute: Routes.onGenerateRoute,
-        initialRoute: Routes.splash,
+        builder: (context, child) => _PhoneColumn(
+          child: easyLoading(context, SplashGate(child: child!)),
+        ),
       ),
     );
   }

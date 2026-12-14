@@ -8,46 +8,41 @@ class Constant {
     return (percent * total) / 100;
   }
 
+  /// Back, or to Today when the page was opened directly from a link.
   static void backToPrev(BuildContext context) {
-    Navigator.of(context).pop();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.today);
+    }
   }
 
+  /// Opens [route] on top of the current page (back returns here).
   static void sendToNext(
     BuildContext context,
     String route, {
     Object? arguments,
   }) {
-    if (arguments != null) {
-      Navigator.pushNamed(context, route, arguments: arguments);
-    } else {
-      Navigator.pushNamed(context, route);
-    }
+    context.push(route, extra: arguments);
   }
 
-  /// Clears the whole stack and opens [route]. Use after login / logout.
+  /// Switches to [route] as a fresh page with nothing to go back to.
+  /// Use after login / logout.
   static void sendToAndClear(
     BuildContext context,
     String route, {
     Object? arguments,
   }) {
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      route,
-      (_) => false,
-      arguments: arguments,
-    );
+    context.go(route, extra: arguments);
   }
 
+  /// Replaces the current page with [route].
   static void sendToReplacementNext(
     BuildContext context,
     String route, {
     Object? arguments,
   }) {
-    if (arguments != null) {
-      Navigator.pushReplacementNamed(context, route, arguments: arguments);
-    } else {
-      Navigator.pushReplacementNamed(context, route);
-    }
+    context.pushReplacement(route, extra: arguments);
   }
 
   static double getToolbarHeight(BuildContext context) {
@@ -62,9 +57,7 @@ class Constant {
     Navigator.of(context).push(MaterialPageRoute(builder: (context) => widget));
   }
 
-  static void backToFinish(BuildContext context) {
-    Navigator.of(context).pop();
-  }
+  static void backToFinish(BuildContext context) => backToPrev(context);
 
   static void closeApp() {
     Future.delayed(const Duration(milliseconds: 1000), () {

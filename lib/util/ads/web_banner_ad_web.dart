@@ -10,6 +10,10 @@ bool _scriptAdded = false;
 void _ensureAdSenseScript(String client) {
   if (_scriptAdded) return;
   _scriptAdded = true;
+  // index.html already includes it (AdSense site verification).
+  if (web.document.querySelector('script[src*="adsbygoogle.js"]') != null) {
+    return;
+  }
   final script = web.document.createElement('script') as web.HTMLScriptElement
     ..async = true
     ..crossOrigin = 'anonymous'

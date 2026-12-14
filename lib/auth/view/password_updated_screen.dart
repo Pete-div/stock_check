@@ -13,10 +13,7 @@ class PasswordUpdatedScreen extends StatelessWidget {
       children: [
         PrimaryButton(
           label: 'Back to sign in',
-          onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil(
-            Routes.signIn,
-            (route) => route.settings.name == Routes.dashboard || route.isFirst,
-          ),
+          onPressed: () => context.go(Routes.signIn),
         ),
       ],
     );

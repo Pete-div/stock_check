@@ -16,8 +16,6 @@ class FirebaseApi {
   FirebaseApi._();
   static final FirebaseApi instance = FirebaseApi._();
 
-
-
   static const _optInKey = 'push_opt_in';
 
   final _deviceService = DeviceService();
@@ -44,7 +42,6 @@ class FirebaseApi {
     return prefs.getBool(_optInKey) ?? false;
   }
 
-
   Future<void> start() async {
     if (!isSupported || !await isEnabled) return;
     final settings = await FirebaseMessaging.instance.getNotificationSettings();
@@ -57,11 +54,13 @@ class FirebaseApi {
     await register();
   }
 
- Future<void> promptIfNeeded(
+  Future<void> promptIfNeeded(
     BuildContext context, {
     double bottomMargin = 16,
   }) async {
     if (!isSupported || await isEnabled) return;
+    // Don't show it underneath the launch splash.
+    await SplashGate.finished;
     if (!context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
@@ -114,7 +113,6 @@ class FirebaseApi {
     );
   }
 
-
   Future<bool> register() async {
     if (!isSupported || !await isEnabled) return false;
     try {
@@ -158,7 +156,6 @@ class FirebaseApi {
     await _setEnabled(false);
   }
 
-
   bool _granted(AuthorizationStatus s) =>
       s == AuthorizationStatus.authorized ||
       s == AuthorizationStatus.provisional;
@@ -170,7 +167,9 @@ class FirebaseApi {
 
   Future<String?> _getToken() async {
     _token ??= await FirebaseMessaging.instance.getToken(
-      vapidKey: kIsWeb && ApiPaths.webVapidKey.isNotEmpty ? ApiPaths.webVapidKey : null,
+      vapidKey: kIsWeb && ApiPaths.webVapidKey.isNotEmpty
+          ? ApiPaths.webVapidKey
+          : null,
     );
     return _token;
   }

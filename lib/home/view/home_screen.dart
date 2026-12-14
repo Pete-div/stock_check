@@ -4,9 +4,7 @@ import 'package:stock_check/_lib.dart';
 /// today's filings, dividends, top movers, followed companies, this week,
 /// news and something to learn.
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key, required this.onOpenTab});
-
-  final ValueChanged<int> onOpenTab;
+  const HomeScreen({super.key});
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -42,7 +40,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final status =
         home?.market.statusAt(now.toUtc()) ?? ngxSessionStatus(now.toUtc());
     final today = home?.market.date ?? dateOnly(now);
-    final onOpenTab = widget.onOpenTab;
 
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(
@@ -117,7 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: SectionHeader(
               title: 'Your companies',
               action: home.yourCompanies == null ? null : 'Edit',
-              onAction: () => onOpenTab(1),
+              onAction: () => context.go(Routes.companies),
             ),
           ),
           SliverToBoxAdapter(
@@ -128,7 +125,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: SectionHeader(
                 title: 'This week',
                 action: 'Calendar',
-                onAction: () => onOpenTab(2),
+                onAction: () => context.go(Routes.calendar),
               ),
             ),
             SliverToBoxAdapter(child: _ThisWeek(events: home.thisWeek)),
@@ -141,7 +138,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SliverToBoxAdapter(
           child: SectionHeader(title: 'Learn something'),
         ),
-        SliverToBoxAdapter(child: _LearnCards(onOpenLearn: () => onOpenTab(3))),
+        SliverToBoxAdapter(
+          child: _LearnCards(onOpenLearn: () => context.go(Routes.learn)),
+        ),
         const SliverToBoxAdapter(child: _Footer()),
         const TabBarSpacer(),
       ],

@@ -1,7 +1,87 @@
+import 'package:flutter/foundation.dart';
 import 'package:stock_check/_lib.dart';
 
+/// Shows the splash over the app on launch, then fades it away. It is a
+/// layer, not a route, so it never changes the page underneath: a shared
+/// link (e.g. /dividends) opens straight to that page with no splash, and
+/// the home page loads its data while the splash plays.
+class SplashGate extends StatefulWidget {
+  const SplashGate({super.key, required this.child});
+
+  final Widget child;
+
+  static final _done = Completer<void>();
+
+  /// Completes when the splash has gone (immediately if it wasn't shown).
+  /// Wait on this before showing anything the splash would cover.
+  static Future<void> get finished => _done.future;
+
+  /// Only on the home page: anywhere else the user came from a link.
+  static bool get _shouldShow {
+    if (!kIsWeb) return true;
+    final path = Uri.base.path;
+    return (path.isEmpty || path == '/') && Routes.legacyHashLocation == null;
+  }
+
+  @override
+  State<SplashGate> createState() => _SplashGateState();
+}
+
+class _SplashGateState extends State<SplashGate>
+    with SingleTickerProviderStateMixin {
+  late bool _showing = SplashGate._shouldShow;
+  late final AnimationController _exit = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_showing) _finish();
+  }
+
+  void _finish() {
+    if (!SplashGate._done.isCompleted) SplashGate._done.complete();
+  }
+
+  Future<void> _dismiss() async {
+    await _exit.forward();
+    if (!mounted) return;
+    setState(() => _showing = false);
+    _finish();
+  }
+
+  @override
+  void dispose() {
+    _exit.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_showing) return widget.child;
+    final curved = CurvedAnimation(parent: _exit, curve: Curves.easeOutCubic);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ScaleTransition(
+          scale: Tween(begin: 1.04, end: 1.0).animate(curved),
+          child: widget.child,
+        ),
+        FadeTransition(
+          opacity: ReverseAnimation(curved),
+          child: SplashScreen(onDone: _dismiss),
+        ),
+      ],
+    );
+  }
+}
+
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, required this.onDone});
+
+  final VoidCallback onDone;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -27,25 +107,7 @@ class _SplashScreenState extends State<SplashScreen>
     if (_left || !mounted) return;
     _left = true;
     _timer?.cancel();
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 650),
-        pageBuilder: (_, _, _) => const DashboardScreen(),
-        transitionsBuilder: (_, animation, _, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween(begin: 1.04, end: 1.0).animate(curved),
-              child: child,
-            ),
-          );
-        },
-      ),
-    );
+    widget.onDone();
   }
 
   @override
